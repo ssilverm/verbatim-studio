@@ -3,7 +3,6 @@ import { createMainWindow } from './windows';
 import { backendManager } from './backend';
 import { registerIpcHandlers } from './ipc';
 import { initAutoUpdater } from './updater';
-import { bootstrapBundledModels } from './bootstrap-models';
 import { createSplashWindow, updateSplashStatus, closeSplashWindow } from './splash';
 
 // Single instance lock
@@ -23,10 +22,6 @@ async function bootstrap(): Promise<void> {
 
     // Register IPC handlers
     registerIpcHandlers();
-
-    // Bootstrap bundled models (copy from resources to cache if needed)
-    updateSplashStatus('Checking bundled models\u2026');
-    await bootstrapBundledModels((msg) => updateSplashStatus(msg));
 
     // Start backend (both development and production)
     console.log('[Main] Starting backend...');

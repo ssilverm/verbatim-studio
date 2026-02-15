@@ -35,11 +35,11 @@ WHISPER_MODELS: list[WhisperModel] = [
     {
         "id": "whisper-base",
         "label": "Whisper Base",
-        "description": "Good balance of speed and accuracy. Bundled with app.",
+        "description": "Good balance of speed and accuracy.",
         "repo": "mlx-community/whisper-base-mlx",
         "size_bytes": 143_724_204,
         "is_default": True,
-        "bundled": True,
+        "bundled": False,
     },
     {
         "id": "whisper-small",
@@ -84,11 +84,11 @@ WHISPER_MODELS_CT2: list[WhisperModel] = [
     {
         "id": "whisper-base",
         "label": "Whisper Base",
-        "description": "Good balance of speed and accuracy. Bundled with app.",
+        "description": "Good balance of speed and accuracy.",
         "repo": "Systran/faster-whisper-base",
         "size_bytes": 145_000_000,
         "is_default": True,
-        "bundled": True,
+        "bundled": False,
     },
     {
         "id": "whisper-small",

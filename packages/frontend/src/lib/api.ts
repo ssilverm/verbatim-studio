@@ -1051,6 +1051,16 @@ export interface StoragePaths {
   database_path: string;
 }
 
+export interface DirectorySettings {
+  data_dir: string;
+  media_dir: string;
+  models_dir: string;
+  media_dir_is_custom: boolean;
+  models_dir_is_custom: boolean;
+  media_dir_default: string;
+  models_dir_default: string;
+}
+
 export interface DiskUsage {
   total_bytes: number;
   used_bytes: number;
@@ -2570,6 +2580,16 @@ class ApiClient {
     deleteOAuthCredentials: (provider: string) =>
       this.request<{ deleted: boolean }>(`/api/config/oauth-credentials/${provider}`, {
         method: 'DELETE',
+      }),
+
+    // Directory settings
+    getDirectories: () =>
+      this.request<DirectorySettings>('/api/config/directories'),
+
+    updateDirectories: (data: { media_dir?: string; models_dir?: string }) =>
+      this.request<DirectorySettings>('/api/config/directories', {
+        method: 'PUT',
+        body: JSON.stringify(data),
       }),
   };
 

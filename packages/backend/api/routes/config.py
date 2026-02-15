@@ -293,6 +293,82 @@ async def update_transcription_config(
     return _build_response(effective)
 
 
+# --- Directory Path Settings ---
+
+
+class DirectorySettingsResponse(BaseModel):
+    """Current directory paths and override status."""
+
+    data_dir: str
+    media_dir: str
+    models_dir: str
+    media_dir_is_custom: bool
+    models_dir_is_custom: bool
+    media_dir_default: str
+    models_dir_default: str
+
+
+class DirectorySettingsUpdate(BaseModel):
+    """Update directory overrides. Empty string resets to default."""
+
+    media_dir: str | None = None
+    models_dir: str | None = None
+
+
+@router.get("/directories", response_model=DirectorySettingsResponse)
+async def get_directory_config() -> DirectorySettingsResponse:
+    """Get current directory paths and whether they are custom."""
+    from core.directory_settings import get_directory_info
+
+    return DirectorySettingsResponse(**get_directory_info())
+
+
+@router.put("/directories", response_model=DirectorySettingsResponse)
+async def update_directory_config(
+    body: DirectorySettingsUpdate,
+) -> DirectorySettingsResponse:
+    """Update directory path overrides."""
+    from core.directory_settings import save_directory_settings
+
+    updates: dict[str, str | None] = {}
+
+    for field in ("media_dir", "models_dir"):
+        value = getattr(body, field)
+        if value is None:
+            continue
+        # Empty string means "reset to default"
+        if value == "":
+            updates[field] = ""
+        else:
+            # Validate: must be an absolute path
+            from pathlib import Path
+
+            p = Path(value)
+            if not p.is_absolute():
+                raise HTTPException(400, f"{field} must be an absolute path")
+            # Try to create the directory
+            try:
+                p.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                raise HTTPException(
+                    400, f"Cannot create {field} directory: {exc}"
+                )
+            updates[field] = str(p)
+
+    if not updates:
+        raise HTTPException(400, "No valid fields provided")
+
+    info = await save_directory_settings(updates)
+
+    # Restart file watcher if media_dir changed
+    if "media_dir" in updates:
+        from api.main import restart_file_watcher
+
+        await restart_file_watcher()
+
+    return DirectorySettingsResponse(**info)
+
+
 # --- OAuth Credentials ---
 
 
