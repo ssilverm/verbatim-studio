@@ -230,21 +230,6 @@ async def delete_whisper_model(model_id: str) -> dict[str, Any]:
     if not is_model_downloaded(model_id):
         raise HTTPException(status_code=400, detail=f"Model '{model_id}' is not downloaded")
 
-    # Don't allow deleting the bundled model if it's the only one
-    if model["bundled"]:
-        # Check if there are other downloaded models
-        other_downloaded = False
-        for m in get_platform_models():
-            if m["id"] != model_id and is_model_downloaded(m["id"]):
-                other_downloaded = True
-                break
-
-        if not other_downloaded:
-            raise HTTPException(
-                status_code=400,
-                detail="Cannot delete the bundled model when no other models are downloaded",
-            )
-
     # Get cache path and delete
     cache_path = get_model_cache_path(model["repo"])
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { api, getApiUrl, type ArchiveInfo, type TranscriptionSettings, type AIModel, type AIModelDownloadEvent, type OCRModel, type OCRModelDownloadEvent, type WhisperModel, type WhisperModelDownloadEvent, type DiarizationModel, type DiarizationModelDownloadEvent, type SystemInfo, type MLStatus, type StorageLocation, type MigrationStatus, type TransferStatus, type SyncResult, type StorageType, type StorageSubtype, type StorageLocationConfig, type OAuthStatusResponse, type CategoryCount, type ClearableCategory, type GpuStatus } from '@/lib/api';
+import { api, getApiUrl, type ArchiveInfo, type TranscriptionSettings, type AIModel, type AIModelDownloadEvent, type OCRModel, type OCRModelDownloadEvent, type WhisperModel, type WhisperModelDownloadEvent, type DiarizationModel, type DiarizationModelDownloadEvent, type SystemInfo, type MLStatus, type StorageLocation, type MigrationStatus, type TransferStatus, type SyncResult, type StorageType, type StorageSubtype, type StorageLocationConfig, type OAuthStatusResponse, type CategoryCount, type ClearableCategory, type GpuStatus, type DirectorySettings } from '@/lib/api';
 import { useDownloadStore } from '@/stores/downloadStore';
 import { useKeybindingStore, DEFAULT_ACTIONS, formatCombo, type KeyCombo, type ActionCategory } from '@/stores/keybindingStore';
 import { StorageTypeSelector } from '@/components/storage/StorageTypeSelector';
@@ -283,6 +283,14 @@ export function SettingsPage({ theme, onThemeChange, pluginSettingsTabs }: Setti
   // System info state
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
 
+  // Directory settings state
+  const [directorySettings, setDirectorySettings] = useState<DirectorySettings | null>(null);
+  const [dirMediaDraft, setDirMediaDraft] = useState('');
+  const [dirModelsDraft, setDirModelsDraft] = useState('');
+  const [dirSaving, setDirSaving] = useState(false);
+  const [dirError, setDirError] = useState<string | null>(null);
+  const [dirSuccess, setDirSuccess] = useState<string | null>(null);
+
   // ML dependencies state
   const [mlStatus, setMlStatus] = useState<MLStatus | null>(null);
   const [mlInstalling, setMlInstalling] = useState(false);
@@ -370,6 +378,11 @@ export function SettingsPage({ theme, onThemeChange, pluginSettingsTabs }: Setti
       setDiarizationAllDownloaded(r.all_downloaded);
     }).catch(console.error);
     api.system.info().then(setSystemInfo).catch(console.error);
+    api.config.getDirectories().then(dirs => {
+      setDirectorySettings(dirs);
+      setDirMediaDraft(dirs.media_dir);
+      setDirModelsDraft(dirs.models_dir);
+    }).catch(console.error);
     api.system.mlStatus().then(setMlStatus).catch(console.error);
     api.system.getCategoryCounts().then((r) => setCategoryCounts(r.categories)).catch(console.error);
     // Fetch GPU status on Windows
@@ -4031,31 +4044,149 @@ export function SettingsPage({ theme, onThemeChange, pluginSettingsTabs }: Setti
             {/* Storage Paths */}
             <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
               <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Storage Paths</h3>
-              <div className="space-y-2 text-sm">
+              <div className="space-y-3 text-sm">
+                {/* Data Directory (read-only) */}
                 <div className="flex flex-col">
                   <span className="text-gray-500 dark:text-gray-400">Data Directory</span>
                   <span className="font-mono text-xs text-gray-900 dark:text-gray-100 truncate" title={systemInfo.paths.data_dir}>
                     {systemInfo.paths.data_dir}
                   </span>
+                  <span className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Set via VERBATIM_DATA_DIR environment variable</span>
                 </div>
+
+                {/* Media Directory (editable) */}
                 <div className="flex flex-col">
-                  <span className="text-gray-500 dark:text-gray-400">Media Directory</span>
-                  <span className="font-mono text-xs text-gray-900 dark:text-gray-100 truncate" title={systemInfo.paths.media_dir}>
-                    {systemInfo.paths.media_dir}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-500 dark:text-gray-400">Media Directory</span>
+                    {directorySettings?.media_dir_is_custom && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">custom</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <input
+                      type="text"
+                      value={dirMediaDraft}
+                      onChange={e => setDirMediaDraft(e.target.value)}
+                      className="flex-1 font-mono text-xs px-2 py-1.5 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      placeholder={directorySettings?.media_dir_default || ''}
+                    />
+                    {window.electronAPI?.openDirectoryDialog && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const path = await window.electronAPI!.openDirectoryDialog();
+                          if (path) setDirMediaDraft(path);
+                        }}
+                        className="px-2 py-1.5 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                      >
+                        Browse
+                      </button>
+                    )}
+                    {directorySettings?.media_dir_is_custom && (
+                      <button
+                        type="button"
+                        onClick={() => setDirMediaDraft(directorySettings.media_dir_default)}
+                        className="text-xs text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {/* Models Directory (editable) */}
                 <div className="flex flex-col">
-                  <span className="text-gray-500 dark:text-gray-400">Models Directory</span>
-                  <span className="font-mono text-xs text-gray-900 dark:text-gray-100 truncate" title={systemInfo.paths.models_dir}>
-                    {systemInfo.paths.models_dir}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-500 dark:text-gray-400">Models Directory</span>
+                    {directorySettings?.models_dir_is_custom && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">custom</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <input
+                      type="text"
+                      value={dirModelsDraft}
+                      onChange={e => setDirModelsDraft(e.target.value)}
+                      className="flex-1 font-mono text-xs px-2 py-1.5 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      placeholder={directorySettings?.models_dir_default || ''}
+                    />
+                    {window.electronAPI?.openDirectoryDialog && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const path = await window.electronAPI!.openDirectoryDialog();
+                          if (path) setDirModelsDraft(path);
+                        }}
+                        className="px-2 py-1.5 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                      >
+                        Browse
+                      </button>
+                    )}
+                    {directorySettings?.models_dir_is_custom && (
+                      <button
+                        type="button"
+                        onClick={() => setDirModelsDraft(directorySettings.models_dir_default)}
+                        className="text-xs text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {/* Database (read-only) */}
                 <div className="flex flex-col">
                   <span className="text-gray-500 dark:text-gray-400">Database</span>
                   <span className="font-mono text-xs text-gray-900 dark:text-gray-100 truncate" title={systemInfo.paths.database_path}>
                     {systemInfo.paths.database_path}
                   </span>
                 </div>
+
+                {/* Save button */}
+                {directorySettings && (dirMediaDraft !== directorySettings.media_dir || dirModelsDraft !== directorySettings.models_dir) && (
+                  <div className="pt-1">
+                    {dirError && (
+                      <p className="text-xs text-red-600 dark:text-red-400 mb-2">{dirError}</p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={dirSaving}
+                      onClick={async () => {
+                        setDirSaving(true);
+                        setDirError(null);
+                        setDirSuccess(null);
+                        try {
+                          const updates: { media_dir?: string; models_dir?: string } = {};
+                          if (dirMediaDraft !== directorySettings.media_dir) {
+                            // Empty string if draft matches the default (clear override)
+                            updates.media_dir = dirMediaDraft === directorySettings.media_dir_default ? '' : dirMediaDraft;
+                          }
+                          if (dirModelsDraft !== directorySettings.models_dir) {
+                            updates.models_dir = dirModelsDraft === directorySettings.models_dir_default ? '' : dirModelsDraft;
+                          }
+                          const result = await api.config.updateDirectories(updates);
+                          setDirectorySettings(result);
+                          setDirMediaDraft(result.media_dir);
+                          setDirModelsDraft(result.models_dir);
+                          setDirSuccess('Directories updated. New files will use the updated paths.');
+                          setTimeout(() => setDirSuccess(null), 5000);
+                          // Refresh system info to update storage breakdown
+                          api.system.info().then(setSystemInfo).catch(console.error);
+                        } catch (err: any) {
+                          setDirError(err?.message || 'Failed to update directories');
+                        } finally {
+                          setDirSaving(false);
+                        }
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+                    >
+                      {dirSaving ? 'Saving...' : 'Save Directory Changes'}
+                    </button>
+                  </div>
+                )}
+                {dirSuccess && (
+                  <p className="text-xs text-green-600 dark:text-green-400">{dirSuccess}</p>
+                )}
               </div>
             </div>
 

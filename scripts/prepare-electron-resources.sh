@@ -44,13 +44,6 @@ fi
 TEMP_PRESERVE=$(mktemp -d)
 PRESERVED_ITEMS=()
 
-# Preserve whisper-models if they exist
-if [ -d "$RESOURCES_DIR/whisper-models" ]; then
-  echo "Preserving whisper-models directory..."
-  mv "$RESOURCES_DIR/whisper-models" "$TEMP_PRESERVE/"
-  PRESERVED_ITEMS+=("whisper-models")
-fi
-
 # Preserve ffmpeg if it exists
 if [ -d "$RESOURCES_DIR/ffmpeg" ]; then
   echo "Preserving ffmpeg directory..."
@@ -63,13 +56,6 @@ if [ -d "$RESOURCES_DIR/cuda" ]; then
   echo "Preserving cuda directory..."
   mv "$RESOURCES_DIR/cuda" "$TEMP_PRESERVE/"
   PRESERVED_ITEMS+=("cuda")
-fi
-
-# Preserve embedding-models if they exist
-if [ -d "$RESOURCES_DIR/embedding-models" ]; then
-  echo "Preserving embedding-models directory..."
-  mv "$RESOURCES_DIR/embedding-models" "$TEMP_PRESERVE/"
-  PRESERVED_ITEMS+=("embedding-models")
 fi
 
 rm -rf "$RESOURCES_DIR"

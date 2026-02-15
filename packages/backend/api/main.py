@@ -147,10 +147,15 @@ async def lifespan(app: FastAPI):
 
     await init_db()
 
+    # Apply user's directory overrides from DB
+    from core.directory_settings import apply_directory_overrides
+
+    await apply_directory_overrides()
+
     # Register plugin job handlers (async-safe during lifespan)
     _plugin_registry.apply_job_handlers(job_queue)
 
-    # Start file watcher for external file detection
+    # Start file watcher for external file detection (uses possibly-overridden MEDIA_DIR)
     file_watcher = FileWatcherService(settings.MEDIA_DIR)
     file_watcher.start()
 
@@ -160,6 +165,15 @@ async def lifespan(app: FastAPI):
     if file_watcher:
         file_watcher.stop()
     job_queue.shutdown(wait=True)
+
+
+async def restart_file_watcher() -> None:
+    """Stop the current file watcher and start a new one on the updated MEDIA_DIR."""
+    global file_watcher
+    if file_watcher:
+        file_watcher.stop()
+    file_watcher = FileWatcherService(settings.MEDIA_DIR)
+    file_watcher.start()
 
 
 app = FastAPI(

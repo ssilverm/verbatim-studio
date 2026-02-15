@@ -26,6 +26,7 @@
     "typescript": "^5.7.2"
   },
   "build": {
+    "compression": "maximum",
     "appId": "com.verbatimstudio.app",
     "productName": "Verbatim Studio",
     "directories": {
@@ -68,20 +69,6 @@
       {
         "from": "../../build/resources/ffmpeg",
         "to": "ffmpeg",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "../../build/resources/whisper-models",
-        "to": "whisper-models",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "../../build/resources/embedding-models",
-        "to": "embedding-models",
         "filter": [
           "**/*"
         ]
